@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Performance Analytics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root {
+    --bg: #0D1220;
+    --panel: #151C30;
+    --panel-2: #1C2540;
+    --line: rgba(233,231,240,0.08);
+    --text: #E9E7F0;
+    --text-dim: #8C93B0;
+    --violet: #8B7CF6;
+    --teal: #3DD6C4;
+    --amber: #FFC24B;
+    --coral: #FF6B6B;
+    --mint: #4FD1A5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    padding: 28px 20px 60px;
+  }
+  #dash {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  #dash-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 26px;
+  }
+  #dash-header .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+  }
+  #dash-header h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 26px;
+    margin-top: 4px;
+  }
+  #dash-controls {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  .dash-select {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 9px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+  }
+  #dash-upload-btn {
+    background: var(--violet);
+    color: #0D1220;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 9px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #dash-upload-btn:hover { filter: brightness(1.08); }
+  #dash-file-input { display: none; }
+
+  /* KPI cards */
+  #dash-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::before {
+    content: '';
+    position: absolute; top: 0; left: 0; width: 3px; height: 100%;
+    background: var(--accent, var(--violet));
+  }
+  .kpi .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .kpi .value {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+  .kpi .sub {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  /* Charts grid */
+  #dash-charts {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  #dash-charts-row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .chart-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+  }
+  .chart-card h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14.5px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .chart-card .chart-sub {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+  }
+  .chart-wrap { position: relative; height: 240px; }
+
+  /* Table */
+  #dash-table-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-top: 16px;
+    overflow-x: auto;
+  }
+  #dash-table-card h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14.5px;
+    margin-bottom: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  td.grade-cell { font-weight: 600; }
+  .grade-A { color: var(--mint); }
+  .grade-B { color: var(--teal); }
+  .grade-C { color: var(--amber); }
+  .grade-F { color: var(--coral); }
+
+  #dash-footer {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 11.5px;
+    margin-top: 26px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  @media (max-width: 900px) {
+    #dash-kpis { grid-template-columns: repeat(2, 1fr); }
+    #dash-charts, #dash-charts-row2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="dash">
+  <div id="dash-header">
+    <div>
+      <div class="eyebrow">Academic Analytics</div>
+      <h1>Student Performance Dashboard</h1>
+    </div>
+    <div id="dash-controls">
+      <select id="filter-class" class="dash-select"></select>
+      <select id="filter-subject" class="dash-select"></select>
+      <button id="dash-upload-btn">Upload CSV</button>
+      <input type="file" id="dash-file-input" accept=".csv">
+    </div>
+  </div>
+
+  <div id="dash-kpis">
+    <div class="kpi" style="--accent: var(--violet)">
+      <div class="label">Students</div>
+      <div class="value" id="kpi-students">0</div>
+      <div class="sub">in current filter</div>
+    </div>
+    <div class="kpi" style="--accent: var(--teal)">
+      <div class="label">Average Score</div>
+      <div class="value" id="kpi-average">0%</div>
+      <div class="sub" id="kpi-average-sub">across all records</div>
+    </div>
+    <div class="kpi" style="--accent: var(--mint)">
+      <div class="label">Pass Rate</div>
+      <div class="value" id="kpi-pass">0%</div>
+      <div class="sub">≥ 40% overall</div>
+    </div>
+    <div class="kpi" style="--accent: var(--amber)">
+      <div class="label">Top Performer</div>
+      <div class="value" id="kpi-top" style="font-size:19px;">—</div>
+      <div class="sub" id="kpi-top-sub">—</div>
+    </div>
+  </div>
+
+  <div id="dash-charts">
+    <div class="chart-card">
+      <h3>Average Score by Subject</h3>
+      <div class="chart-sub">Class performance across each subject</div>
+      <div class="chart-wrap"><canvas id="chart-subjects"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Grade Distribution</h3>
+      <div class="chart-sub">Share of students per grade band</div>
+      <div class="chart-wrap"><canvas id="chart-grades"></canvas></div>
+    </div>
+  </div>
+
+  <div id="dash-charts-row2">
+    <div class="chart-card">
+      <h3>Score Trend</h3>
+      <div class="chart-sub">Average score across test cycles</div>
+      <div class="chart-wrap"><canvas id="chart-trend"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Top 5 Students</h3>
+      <div class="chart-sub">Ranked by overall average</div>
+      <div class="chart-wrap"><canvas id="chart-top5"></canvas></div>
+    </div>
+  </div>
+
+  <div id="dash-table-card">
+    <h3>Student Records</h3>
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Class</th><th>Subject</th><th>Score</th><th>Grade</th></tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+
+  <div id="dash-footer">Sample dataset shown below — upload your own CSV (columns: name, class, subject, score, cycle) to replace it.</div>
+</div>
+
+<script>
+(function() {
+  // ---------- Sample dataset ----------
+  const SAMPLE_DATA = [
+    {name:'Aditi Rao', class:'10-A', subject:'Mathematics', score:92, cycle:'Cycle 1'},
+    {name:'Aditi Rao', class:'10-A', subject:'Science', score:88, cycle:'Cycle 1'},
+    {name:'Aditi Rao', class:'10-A', subject:'English', score:81, cycle:'Cycle 1'},
+    {name:'Rohan Mehta', class:'10-A', subject:'Mathematics', score:76, cycle:'Cycle 1'},
+    {name:'Rohan Mehta', class:'10-A', subject:'Science', score:71, cycle:'Cycle 1'},
+    {name:'Rohan Mehta', class:'10-A', subject:'English', score:68, cycle:'Cycle 1'},
+    {name:'Sneha Iyer', class:'10-A', subject:'Mathematics', score:59, cycle:'Cycle 1'},
+    {name:'Sneha Iyer', class:'10-A', subject:'Science', score:64, cycle:'Cycle 1'},
+    {name:'Sneha Iyer', class:'10-A', subject:'English', score:72, cycle:'Cycle 1'},
+    {name:'Karthik Nair', class:'10-B', subject:'Mathematics', score:38, cycle:'Cycle 1'},
+    {name:'Karthik Nair', class:'10-B', subject:'Science', score:45, cycle:'Cycle 1'},
+    {name:'Karthik Nair', class:'10-B', subject:'English', score:52, cycle:'Cycle 1'},
+    {name:'Divya Suresh', class:'10-B', subject:'Mathematics', score:95, cycle:'Cycle 1'},
+    {name:'Divya Suresh', class:'10-B', subject:'Science', score:91, cycle:'Cycle 1'},
+    {name:'Divya Suresh', class:'10-B', subject:'English', score:89, cycle:'Cycle 1'},
+    {name:'Arjun Pillai', class:'10-B', subject:'Mathematics', score:67, cycle:'Cycle 1'},
+    {name:'Arjun Pillai', class:'10-B', subject:'Science', score:73, cycle:'Cycle 1'},
+    {name:'Arjun Pillai', class:'10-B', subject:'English', score:65, cycle:'Cycle 1'},
+    {name:'Aditi Rao', class:'10-A', subject:'Mathematics', score:95, cycle:'Cycle 2'},
+    {name:'Aditi Rao', class:'10-A', subject:'Science', score:90, cycle:'Cycle 2'},
+    {name:'Aditi Rao', class:'10-A', subject:'English', score:85, cycle:'Cycle 2'},
+    {name:'Rohan Mehta', class:'10-A', subject:'Mathematics', score:80, cycle:'Cycle 2'},
+    {name:'Rohan Mehta', class:'10-A', subject:'Science', score:74, cycle:'Cycle 2'},
+    {name:'Rohan Mehta', class:'10-A', subject:'English', score:70, cycle:'Cycle 2'},
+    {name:'Sneha Iyer', class:'10-A', subject:'Mathematics', score:63, cycle:'Cycle 2'},
+    {name:'Sneha Iyer', class:'10-A', subject:'Science', score:69, cycle:'Cycle 2'},
+    {name:'Sneha Iyer', class:'10-A', subject:'English', score:75, cycle:'Cycle 2'},
+    {name:'Karthik Nair', class:'10-B', subject:'Mathematics', score:42, cycle:'Cycle 2'},
+    {name:'Karthik Nair', class:'10-B', subject:'Science', score:49, cycle:'Cycle 2'},
+    {name:'Karthik Nair', class:'10-B', subject:'English', score:55, cycle:'Cycle 2'},
+    {name:'Divya Suresh', class:'10-B', subject:'Mathematics', score:97, cycle:'Cycle 2'},
+    {name:'Divya Suresh', class:'10-B', subject:'Science', score:94, cycle:'Cycle 2'},
+    {name:'Divya Suresh', class:'10-B', subject:'English', score:92, cycle:'Cycle 2'},
+    {name:'Arjun Pillai', class:'10-B', subject:'Mathematics', score:70, cycle:'Cycle 2'},
+    {name:'Arjun Pillai', class:'10-B', subject:'Science', score:76, cycle:'Cycle 2'},
+    {name:'Arjun Pillai', class:'10-B', subject:'English', score:69, cycle:'Cycle 2'}
+  ];
+
+  let currentData = SAMPLE_DATA.slice();
+  let charts = {};
+
+  const CHART_COLORS = ['#8B7CF6', '#3DD6C4', '#FFC24B', '#FF6B6B', '#4FD1A5', '#5B9CF6'];
+
+  function gradeFor(score) {
+    if (score >= 80) return 'A';
+    if (score >= 60) return 'B';
+    if (score >= 40) return 'C';
+    return 'F';
+  }
+
+  function populateFilters(data) {
+    const classSel = document.getElementById('filter-class');
+    const subjSel = document.getElementById('filter-subject');
+    const classes = [...new Set(data.map(d => d.class))].sort();
+    const subjects = [...new Set(data.map(d => d.subject))].sort();
+
+    classSel.innerHTML = '<option value="__all__">All Classes</option>' +
+      classes.map(c => `<option value="${c}">${c}</option>`).join('');
+    subjSel.innerHTML = '<option value="__all__">All Subjects</option>' +
+      subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+  }
+
+  function getFiltered() {
+    const cls = document.getElementById('filter-class').value;
+    const subj = document.getElementById('filter-subject').value;
+    return currentData.filter(d =>
+      (cls === '__all__' || d.class === cls) &&
+      (subj === '__all__' || d.subject === subj)
+    );
+  }
+
+  function destroyChart(key) {
+    if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+  }
+
+  function render() {
+    const rows = getFiltered();
+
+    // KPIs
+    const uniqueStudents = new Set(rows.map(r => r.name));
+    const avg = rows.length ? rows.reduce((s, r) => s + r.score, 0) / rows.length : 0;
+    const passCount = rows.filter(r => r.score >= 40).length;
+    const passRate = rows.length ? (passCount / rows.length) * 100 : 0;
+
+    document.getElementById('kpi-students').textContent = uniqueStudents.size;
+    document.getElementById('kpi-average').textContent = avg.toFixed(1) + '%';
+    document.getElementById('kpi-pass').textContent = passRate.toFixed(0) + '%';
+
+    // top performer by average across their rows
+    const byStudent = {};
+    rows.forEach(r => {
+      byStudent[r.name] = byStudent[r.name] || [];
+      byStudent[r.name].push(r.score);
+    });
+    let topName = '—', topAvg = -1;
+    Object.entries(byStudent).forEach(([name, scores]) => {
+      const a = scores.reduce((s, v) => s + v, 0) / scores.length;
+      if (a > topAvg) { topAvg = a; topName = name; }
+    });
+    document.getElementById('kpi-top').textContent = topName;
+    document.getElementById('kpi-top-sub').textContent = topAvg >= 0 ? `${topAvg.toFixed(1)}% average` : '—';
+
+    // ---- Chart: average by subject ----
+    const subjMap = {};
+    rows.forEach(r => {
+      subjMap[r.subject] = subjMap[r.subject] || [];
+      subjMap[r.subject].push(r.score);
+    });
+    const subjLabels = Object.keys(subjMap);
+    const subjAverages = subjLabels.map(s => (subjMap[s].reduce((a,b)=>a+b,0) / subjMap[s].length).toFixed(1));
+
+    destroyChart('subjects');
+    charts.subjects = new Chart(document.getElementById('chart-subjects'), {
+      type: 'bar',
+      data: {
+        labels: subjLabels,
+        datasets: [{ data: subjAverages, backgroundColor: CHART_COLORS, borderRadius: 6 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8C93B0' } },
+          x: { grid: { display: false }, ticks: { color: '#8C93B0' } }
+        }
+      }
+    });
+
+    // ---- Chart: grade distribution ----
+    const gradeCounts = { A: 0, B: 0, C: 0, F: 0 };
+    rows.forEach(r => gradeCounts[gradeFor(r.score)]++);
+    destroyChart('grades');
+    charts.grades = new Chart(document.getElementById('chart-grades'), {
+      type: 'doughnut',
+      data: {
+        labels: ['A (80-100)', 'B (60-79)', 'C (40-59)', 'F (<40)'],
+        datasets: [{ data: [gradeCounts.A, gradeCounts.B, gradeCounts.C, gradeCounts.F], backgroundColor: ['#4FD1A5','#3DD6C4','#FFC24B','#FF6B6B'], borderWidth: 0 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { color: '#8C93B0', font: { size: 11 }, boxWidth: 10 } } }
+      }
+    });
+
+    // ---- Chart: trend across cycles ----
+    const cycleMap = {};
+    rows.forEach(r => {
+      cycleMap[r.cycle] = cycleMap[r.cycle] || [];
+      cycleMap[r.cycle].push(r.score);
+    });
+    const cycleLabels = Object.keys(cycleMap).sort();
+    const cycleAverages = cycleLabels.map(c => (cycleMap[c].reduce((a,b)=>a+b,0)/cycleMap[c].length).toFixed(1));
+
+    destroyChart('trend');
+    charts.trend = new Chart(document.getElementById('chart-trend'), {
+      type: 'line',
+      data: {
+        labels: cycleLabels,
+        datasets: [{ data: cycleAverages, borderColor: '#8B7CF6', backgroundColor: 'rgba(139,124,246,0.15)', fill: true, tension: 0.35, pointBackgroundColor: '#8B7CF6' }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8C93B0' } },
+          x: { grid: { display: false }, ticks: { color: '#8C93B0' } }
+        }
+      }
+    });
+
+    // ---- Chart: top 5 students ----
+    const studentAverages = Object.entries(byStudent).map(([name, scores]) => ({
+      name, avg: scores.reduce((a,b)=>a+b,0) / scores.length
+    })).sort((a,b) => b.avg - a.avg).slice(0, 5);
+
+    destroyChart('top5');
+    charts.top5 = new Chart(document.getElementById('chart-top5'), {
+      type: 'bar',
+      data: {
+        labels: studentAverages.map(s => s.name),
+        datasets: [{ data: studentAverages.map(s => s.avg.toFixed(1)), backgroundColor: '#3DD6C4', borderRadius: 6 }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8C93B0' } },
+          y: { grid: { display: false }, ticks: { color: '#8C93B0' } }
+        }
+      }
+    });
+
+    // ---- Table ----
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = rows.slice(0, 50).map(r => {
+      const g = gradeFor(r.score);
+      return `<tr><td>${r.name}</td><td>${r.class}</td><td>${r.subject}</td><td>${r.score}</td><td class="grade-cell grade-${g}">${g}</td></tr>`;
+    }).join('');
+  }
+
+  document.getElementById('filter-class').addEventListener('change', render);
+  document.getElementById('filter-subject').addEventListener('change', render);
+
+  document.getElementById('dash-upload-btn').addEventListener('click', () => {
+    document.getElementById('dash-file-input').click();
+  });
+
+  document.getElementById('dash-file-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        const parsed = results.data.map(row => ({
+          name: row.name || row.Name || 'Unknown',
+          class: row.class || row.Class || 'N/A',
+          subject: row.subject || row.Subject || 'N/A',
+          score: parseFloat(row.score || row.Score || 0),
+          cycle: row.cycle || row.Cycle || 'Cycle 1'
+        })).filter(r => !isNaN(r.score));
+        if (parsed.length) {
+          currentData = parsed;
+          populateFilters(currentData);
+          render();
+        }
+      }
+    });
+  });
+
+  populateFilters(currentData);
+  render();
+})();
+</script>
+</body>
+</html>
